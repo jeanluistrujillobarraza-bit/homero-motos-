@@ -61,7 +61,13 @@ public class ReportService {
             row.createCell(2).setCellValue(pwd.getBuyerName());
             row.createCell(3).setCellValue(pwd.getPlate());
             
-            row.createCell(4).setCellValue(p.getNumeroCuota() == 0 ? "Cuota Inicial" : String.valueOf(p.getNumeroCuota()));
+            if (p.isAbonoMora() || "ABONO_MORA".equalsIgnoreCase(p.getTipoPago()) || p.getNumeroCuota() == null) {
+                row.createCell(4).setCellValue("Abono Mora");
+            } else if (p.getNumeroCuota() == 0) {
+                row.createCell(4).setCellValue("Cuota Inicial");
+            } else {
+                row.createCell(4).setCellValue(String.valueOf(p.getNumeroCuota()));
+            }
             
             Cell valCell = row.createCell(5);
             valCell.setCellValue(p.getValorPagado());

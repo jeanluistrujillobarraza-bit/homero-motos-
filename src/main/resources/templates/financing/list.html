@@ -480,7 +480,7 @@
                         <tr th:each="plan : ${plans}">
                             <td>
                                 <strong th:text="${plan.buyer.nombreCompleto}" style="color: var(--text-primary); display: block;">Juan</strong>
-                                <span style="font-size: 11px; color: var(--text-secondary);" th:text="${'Frecuencia: ' + plan.frecuenciaPago}">Mensual</span>
+                                <span style="font-size: 11px; color: var(--text-secondary);" th:text="${'Frecuencia: ' + plan.frecuenciaPago + (plan.modalidadTrabajo == 'LUNES_A_SABADO' ? ' (L-S)' : '')}">Mensual</span>
                             </td>
                             <td th:text="${plan.buyer.cedula}">12345678</td>
                             <td>

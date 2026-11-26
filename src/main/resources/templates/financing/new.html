@@ -539,9 +539,22 @@
 
                     <div class="form-row">
                         <div class="form-group">
+                            <label for="modalidadTrabajo" class="form-label">Modalidad de Trabajo <span style="color: var(--accent-rose);">*</span></label>
+                            <select id="modalidadTrabajo" name="modalidadTrabajo" class="form-control" required style="background: var(--bg-secondary);">
+                                <option value="LUNES_A_LUNES">Trabaja de lunes a lunes (Cuenta todos los días, incluye domingos)</option>
+                                <option value="LUNES_A_SABADO">Trabaja de lunes a sábado (Excluye domingos completamente)</option>
+                            </select>
+                            <span style="font-size: 11px; color: var(--text-secondary); margin-top: 4px; display: block;">
+                                Si trabaja de lunes a sábado, los domingos no generan cuota ni cuentan como días trabajados.
+                            </span>
+                        </div>
+                        <div class="form-group">
                             <label for="fechaInicio" class="form-label">Fecha de Inicio de Pagos</label>
                             <input type="date" id="fechaInicio" name="fechaInicio" class="form-control" required th:value="${fechaHoy}">
                         </div>
+                    </div>
+
+                    <div class="form-row">
                         <div class="form-group">
                             <label class="form-label">Fecha Fin Estimada</label>
                             <input type="text" id="fechaFinEstimada" class="form-control" style="background: rgba(255,255,255,0.02);" readonly placeholder="Se calcula al ingresar cuotas">
@@ -604,6 +617,7 @@
             const saldoFinanciadoInput = document.getElementById('saldoFinanciado');
             const cuotasTotalesInput = document.getElementById('cuotasTotales');
             const frecuenciaPagoInput = document.getElementById('frecuenciaPago');
+            const modalidadTrabajoInput = document.getElementById('modalidadTrabajo');
             const fechaInicioInput = document.getElementById('fechaInicio');
             const fechaFinEstimadaInput = document.getElementById('fechaFinEstimada');
 
@@ -626,6 +640,7 @@
             function calculateEndDate() {
                 const numCuotas = parseInt(cuotasTotalesInput.value) || 0;
                 const frecuencia = frecuenciaPagoInput.value;
+                const modalidad = modalidadTrabajoInput ? modalidadTrabajoInput.value : 'LUNES_A_LUNES';
                 const fechaInicioStr = fechaInicioInput.value;
 
                 if (!fechaInicioStr || numCuotas <= 0) {
@@ -637,7 +652,17 @@
                 if (isNaN(date.getTime())) return;
 
                 if (frecuencia === 'DIARIA') {
-                    date.setDate(date.getDate() + numCuotas);
+                    if (modalidad === 'LUNES_A_SABADO') {
+                        let added = 0;
+                        while (added < numCuotas) {
+                            date.setDate(date.getDate() + 1);
+                            if (date.getDay() !== 0) { // 0 es Domingo
+                                added++;
+                            }
+                        }
+                    } else {
+                        date.setDate(date.getDate() + numCuotas);
+                    }
                 } else if (frecuencia === 'SEMANAL') {
                     date.setDate(date.getDate() + (numCuotas * 7));
                 } else if (frecuencia === 'QUINCENAL') {
@@ -656,6 +681,7 @@
             cuotaInicialInput.addEventListener('input', calculateFinancing);
             cuotasTotalesInput.addEventListener('input', calculateFinancing);
             frecuenciaPagoInput.addEventListener('change', calculateEndDate);
+            modalidadTrabajoInput.addEventListener('change', calculateEndDate);
             fechaInicioInput.addEventListener('change', calculateEndDate);
 
             // Run on startup

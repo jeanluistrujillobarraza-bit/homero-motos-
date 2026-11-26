@@ -504,7 +504,17 @@
                                 <td>
                                     <span class="moto-placa" th:text="${item.plate}" style="margin: 0;">ABC</span>
                                 </td>
-                                <td th:text="${item.payment.numeroCuota == 0 ? 'Cuota Inicial' : item.payment.numeroCuota}">1</td>
+                                <td>
+                                    <span th:if="${item.payment.tipoPago == 'ABONO_MORA' or item.payment.numeroCuota == null}" style="display: inline-block; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 6px;">
+                                        Abono Mora
+                                    </span>
+                                    <span th:if="${item.payment.tipoPago != 'ABONO_MORA' and item.payment.numeroCuota != null and item.payment.numeroCuota == 0}">
+                                        Cuota Inicial
+                                    </span>
+                                    <span th:if="${item.payment.tipoPago != 'ABONO_MORA' and item.payment.numeroCuota != null and item.payment.numeroCuota > 0}" th:text="${item.payment.numeroCuota}">
+                                        1
+                                    </span>
+                                </td>
                                 <td>
                                     <strong th:text="${'$' + #numbers.formatDecimal(item.payment.valorPagado, 1, 'POINT', 0, 'COMMA')}">$0.00</strong>
                                 </td>
@@ -549,7 +559,17 @@
                                 <td>
                                     <span class="moto-placa" th:text="${item.plate}" style="margin: 0;">ABC</span>
                                 </td>
-                                <td th:text="${item.payment.numeroCuota == 0 ? 'Cuota Inicial' : item.payment.numeroCuota}">1</td>
+                                <td>
+                                    <span th:if="${item.payment.tipoPago == 'ABONO_MORA' or item.payment.numeroCuota == null}" style="display: inline-block; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 6px;">
+                                        Abono Mora
+                                    </span>
+                                    <span th:if="${item.payment.tipoPago != 'ABONO_MORA' and item.payment.numeroCuota != null and item.payment.numeroCuota == 0}">
+                                        Cuota Inicial
+                                    </span>
+                                    <span th:if="${item.payment.tipoPago != 'ABONO_MORA' and item.payment.numeroCuota != null and item.payment.numeroCuota > 0}" th:text="${item.payment.numeroCuota}">
+                                        1
+                                    </span>
+                                </td>
                                 <td>
                                     <strong th:text="${'$' + #numbers.formatDecimal(item.payment.valorPagado, 1, 'POINT', 0, 'COMMA')}" style="color: #c084fc;">$0.00</strong>
                                 </td>

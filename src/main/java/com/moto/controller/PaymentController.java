@@ -189,6 +189,7 @@ public class PaymentController {
     public String registerPayment(@RequestParam("planId") String planId,
                                   @RequestParam("valorPagado") Double valorPagado,
                                   @RequestParam("metodoPago") String metodoPago,
+                                  @RequestParam(value = "tipoPago", defaultValue = "CUOTA") String tipoPago,
                                   @RequestParam(value = "observaciones", required = false) String observaciones,
                                   RedirectAttributes redirectAttributes) {
         try {
@@ -198,8 +199,11 @@ public class PaymentController {
                 redirectAttributes.addFlashAttribute("errorMessage", "Acceso denegado");
                 return "redirect:/financing";
             }
-            financingService.registerPayment(planId, valorPagado, metodoPago, observaciones);
-            redirectAttributes.addFlashAttribute("successMessage", "¡Pago registrado exitosamente!");
+            financingService.registerPayment(planId, valorPagado, metodoPago, observaciones, tipoPago);
+            String successMsg = "ABONO_MORA".equalsIgnoreCase(tipoPago) 
+                    ? "¡Abono a saldo en mora registrado exitosamente!" 
+                    : "¡Pago de cuota registrado exitosamente!";
+            redirectAttributes.addFlashAttribute("successMessage", successMsg);
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Error al registrar el pago: " + e.getMessage());
         }
@@ -211,6 +215,7 @@ public class PaymentController {
                               @RequestParam("planId") String planId,
                               @RequestParam("valorPagado") Double valorPagado,
                               @RequestParam("metodoPago") String metodoPago,
+                              @RequestParam(value = "tipoPago", required = false) String tipoPago,
                               @RequestParam(value = "observaciones", required = false) String observaciones,
                               RedirectAttributes redirectAttributes) {
         try {
@@ -220,7 +225,7 @@ public class PaymentController {
                 redirectAttributes.addFlashAttribute("errorMessage", "Acceso denegado");
                 return "redirect:/financing";
             }
-            financingService.editPayment(paymentId, valorPagado, metodoPago, observaciones);
+            financingService.editPayment(paymentId, valorPagado, metodoPago, observaciones, tipoPago);
             redirectAttributes.addFlashAttribute("successMessage", "¡Pago modificado exitosamente!");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Error al modificar el pago: " + e.getMessage());

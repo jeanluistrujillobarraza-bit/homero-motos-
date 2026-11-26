@@ -761,10 +761,13 @@
                             <tr th:each="pay : ${recentPayments}">
                                 <td th:text="${pay.fechaPagoFormatted}">12/06/2026 04:43:19 PM</td>
                                 <td>
-                                    <span th:if="${pay.numeroCuota == 0}" class="method-badge method-efectivo">
+                                    <span th:if="${pay.tipoPago == 'ABONO_MORA' or pay.numeroCuota == null}" class="method-badge" style="background: rgba(245, 158, 11, 0.15); color: #d97706; font-weight: 700;">
+                                        <i class="fa-solid fa-receipt"></i> Abono Mora
+                                    </span>
+                                    <span th:if="${pay.tipoPago != 'ABONO_MORA' and pay.numeroCuota != null and pay.numeroCuota == 0}" class="method-badge method-efectivo">
                                         <i class="fa-solid fa-star"></i> Inicial
                                     </span>
-                                    <span th:unless="${pay.numeroCuota == 0}"
+                                    <span th:if="${pay.tipoPago != 'ABONO_MORA' and pay.numeroCuota != null and pay.numeroCuota > 0}"
                                         th:text="${'Cuota ' + pay.numeroCuota}">Cuota 1</span>
                                 </td>
                                 <td style="font-weight: 700; color: var(--accent-emerald);"

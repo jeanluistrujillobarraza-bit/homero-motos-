@@ -536,6 +536,10 @@
                             <div class="detail-row"><span class="detail-label">N° Cuotas Pactadas:</span><span class="detail-value" th:text="${plan.cuotasTotales}">12</span></div>
                             <div class="detail-row"><span class="detail-label">Valor de Cuota:</span><span class="detail-valueHighlight" th:text="${'$' + #numbers.formatDecimal(plan.valorCuota, 1, 'POINT', 0, 'COMMA')}">$0.00</span></div>
                             <div class="detail-row"><span class="detail-label">Frecuencia:</span><span class="detail-value" th:text="${plan.frecuenciaPago}">Mensual</span></div>
+                            <div class="detail-row">
+                                <span class="detail-label">Modalidad:</span>
+                                <span class="detail-value" th:text="${plan.modalidadTrabajo == 'LUNES_A_SABADO' ? 'Lunes a Sábado (Descansa Domingos)' : 'Lunes a Lunes (Todos los días)'}">Lunes a Lunes</span>
+                            </div>
                             <div class="detail-row"><span class="detail-label">Cuotas Pagadas:</span><span class="detail-value emerald" th:text="${plan.cuotasPagadas}">0</span></div>
                             <div class="detail-row"><span class="detail-label">Cuotas Restantes:</span><span class="detail-value orange" th:text="${plan.cuotasRestantes}">12</span></div>
                             <div class="detail-row"><span class="detail-label">Inicio Financiamiento:</span><span class="detail-value" th:text="${#temporals.format(plan.fechaInicio, 'dd/MM/yyyy')}">12/06</span></div>
@@ -563,7 +567,17 @@
                             <tbody>
                                 <tr th:each="pay : ${payments}">
                                     <td th:text="${pay.fechaPagoFormatted}">12/06/2026 04:43:19 PM</td>
-                                    <td th:text="${pay.numeroCuota == 0 ? 'Cuota Inicial' : pay.numeroCuota}">1</td>
+                                    <td>
+                                        <span th:if="${pay.tipoPago == 'ABONO_MORA' or pay.numeroCuota == null}" style="display: inline-block; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 6px;">
+                                            <i class="fa-solid fa-receipt"></i> Abono Mora
+                                        </span>
+                                        <span th:if="${pay.tipoPago != 'ABONO_MORA' and pay.numeroCuota != null and pay.numeroCuota == 0}" style="display: inline-block; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-weight: 600; font-size: 11px; padding: 2px 8px; border-radius: 6px;">
+                                            Cuota Inicial
+                                        </span>
+                                        <span th:if="${pay.tipoPago != 'ABONO_MORA' and pay.numeroCuota != null and pay.numeroCuota > 0}" th:text="${pay.numeroCuota}">
+                                            1
+                                        </span>
+                                    </td>
                                     <td th:text="${'$' + #numbers.formatDecimal(pay.valorPagado, 1, 'POINT', 0, 'COMMA')}">$0.00</td>
                                     <td th:text="${pay.metodoPago}">Efectivo</td>
                                     <td th:text="${pay.registradoPor}">empleado</td>
@@ -573,7 +587,7 @@
                                             <a th:href="@{/payments/receipt/{id}(id=${pay.id})}" target="_blank" class="btn btn-primary btn-sm" style="padding: 4px 8px; font-size: 11px;" title="Ver Recibo PDF">
                                                 <i class="fa-solid fa-file-pdf"></i>
                                             </a>
-                                            <button sec:authorize="hasAnyRole('ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_BUSINESS_ADMIN')" type="button" class="btn btn-secondary btn-sm" style="padding: 4px 8px; font-size: 11px;" th:onclick="openEditPaymentModal([[${pay.id}]], [[${pay.valorPagado}]], [[${pay.metodoPago}]], [[${pay.observaciones}]])" title="Editar Pago">
+                                            <button sec:authorize="hasAnyRole('ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_BUSINESS_ADMIN')" type="button" class="btn btn-secondary btn-sm" style="padding: 4px 8px; font-size: 11px;" th:onclick="openEditPaymentModal([[${pay.id}]], [[${pay.valorPagado}]], [[${pay.metodoPago}]], [[${pay.observaciones}]], [[${pay.tipoPago}]])" title="Editar Pago">
                                                 <i class="fa-solid fa-pen"></i>
                                             </button>
                                             <form sec:authorize="hasAnyRole('ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_BUSINESS_ADMIN')" th:action="@{/payments/delete}" method="post" style="display: inline;" onsubmit="return confirm('¿Está seguro de eliminar este pago? El saldo se recalculará.');">
@@ -623,11 +637,26 @@
                     <form th:action="@{/payments/register}" method="post">
                         <input type="hidden" name="planId" th:value="${plan.id}">
 
+                        <!-- Selector Tipo de Operación -->
+                        <div class="form-group" style="margin-bottom: 16px;">
+                            <label class="form-label" style="font-weight: 700; font-size: 13px;">Tipo de Operación</label>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                                <label id="cardTipoCuota" style="display: flex; align-items: center; gap: 8px; padding: 10px; border: 2px solid var(--accent-blue); background: var(--accent-blue-bg); border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent-blue); transition: all 0.2s;">
+                                    <input type="radio" name="tipoPago" value="CUOTA" checked onchange="toggleTipoPago('CUOTA')" style="accent-color: var(--accent-blue);">
+                                    <span><i class="fa-solid fa-calendar-check"></i> Pago de Cuota</span>
+                                </label>
+                                <label id="cardTipoMora" style="display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--border-color); background: var(--bg-secondary); border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text-secondary); transition: all 0.2s;">
+                                    <input type="radio" name="tipoPago" value="ABONO_MORA" onchange="toggleTipoPago('ABONO_MORA')" style="accent-color: var(--accent-orange);">
+                                    <span><i class="fa-solid fa-hand-holding-dollar"></i> Abono a Mora</span>
+                                </label>
+                            </div>
+                        </div>
+
                         <div class="form-group">
-                            <label for="valorPagado" class="form-label">Monto del Pago ($)</label>
+                            <label for="valorPagado" class="form-label" id="labelValorPagado">Monto del Pago ($)</label>
                             <input type="number" step="0.01" id="valorPagado" name="valorPagado" class="form-control" th:value="${plan.valorCuota}" required>
-                            <span style="font-size: 11px; color: var(--text-secondary); margin-top: 4px; display: block;" 
-                                  th:text="${'Valor sugerido (cuota pactada): $' + #numbers.formatDecimal(plan.valorCuota, 1, 'POINT', 0, 'COMMA')}"></span>
+                            <div id="pagoHelpText" style="font-size: 12px; color: var(--text-secondary); margin-top: 5px;"
+                                 th:text="${'Valor sugerido (cuota pactada): $' + #numbers.formatDecimal(plan.valorCuota, 1, 'POINT', 0, 'COMMA')}"></div>
                         </div>
 
                         <div class="form-group">
@@ -646,7 +675,7 @@
                             <textarea id="observaciones" name="observaciones" class="form-control" rows="2" placeholder="Ej. Pago correspondiente a cuota del mes..."></textarea>
                         </div>
 
-                        <button type="submit" class="btn btn-success glowing-btn" style="width: 100%; margin-top: 10px;" 
+                        <button type="submit" id="btnSubmitPago" class="btn btn-success glowing-btn" style="width: 100%; margin-top: 10px;" 
                                 onclick="return confirm('¿Está seguro de registrar este pago? Esta operación actualizará el saldo financiero.');">
                             <i class="fa-solid fa-check"></i> Registrar Pago
                         </button>
@@ -662,6 +691,14 @@
                 <form th:action="@{/payments/edit}" method="post">
                     <input type="hidden" id="editPaymentId" name="paymentId">
                     <input type="hidden" name="planId" th:value="${plan.id}">
+
+                    <div class="form-group">
+                        <label for="editTipoPago" class="form-label">Tipo de Pago</label>
+                        <select id="editTipoPago" name="tipoPago" class="form-control" style="background: var(--bg-secondary);">
+                            <option value="CUOTA">Pago de Cuota</option>
+                            <option value="ABONO_MORA">Abono a Saldo en Mora</option>
+                        </select>
+                    </div>
 
                     <div class="form-group">
                         <label for="editValorPagado" class="form-label">Monto del Pago ($)</label>
@@ -767,6 +804,15 @@
                             </select>
                         </div>
                         <div class="form-group">
+                            <label class="form-label">Modalidad de Trabajo</label>
+                            <select name="modalidadTrabajo" class="form-control" required style="background: var(--bg-secondary);">
+                                <option value="LUNES_A_LUNES" th:selected="${plan.modalidadTrabajo != 'LUNES_A_SABADO'}">Trabaja de lunes a lunes (Incluye domingos)</option>
+                                <option value="LUNES_A_SABADO" th:selected="${plan.modalidadTrabajo == 'LUNES_A_SABADO'}">Trabaja de lunes a sábado (Excluye domingos)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
                             <label class="form-label">Inicio Financiamiento</label>
                             <input type="date" name="fechaInicio" class="form-control" th:value="${plan.fechaInicio}" required>
                         </div>
@@ -780,13 +826,65 @@
             </div>
         </div>
 
-        <script>
-            function openEditPaymentModal(id, valor, metodo, obs) {
+        <script th:inline="javascript">
+            /*<![CDATA[*/
+            const valorCuotaGlobal = /*[[${plan.valorCuota}]]*/ 0;
+            const saldoMoraGlobal = /*[[${plan.valorTotalAdeudado}]]*/ 0;
+
+            function toggleTipoPago(tipo) {
+                const cardCuota = document.getElementById('cardTipoCuota');
+                const cardMora = document.getElementById('cardTipoMora');
+                const inputValor = document.getElementById('valorPagado');
+                const helpText = document.getElementById('pagoHelpText');
+                const btnSubmit = document.getElementById('btnSubmitPago');
+                const obs = document.getElementById('observaciones');
+
+                if (tipo === 'ABONO_MORA') {
+                    cardMora.style.borderColor = 'var(--accent-orange)';
+                    cardMora.style.borderWidth = '2px';
+                    cardMora.style.background = 'var(--accent-orange-bg)';
+                    cardMora.style.color = '#b45309';
+
+                    cardCuota.style.borderColor = 'var(--border-color)';
+                    cardCuota.style.borderWidth = '1px';
+                    cardCuota.style.background = 'var(--bg-secondary)';
+                    cardCuota.style.color = 'var(--text-secondary)';
+
+                    inputValor.value = (saldoMoraGlobal && saldoMoraGlobal > 0) ? saldoMoraGlobal : '';
+                    inputValor.placeholder = 'Ej. 10000';
+                    helpText.innerHTML = '<span style="color: #b45309; font-weight: 600;"><i class="fa-solid fa-circle-exclamation"></i> Abono libre a mora. Saldo en mora: $' + Number(saldoMoraGlobal || 0).toLocaleString('es-CO') + '. <u>No se contará como número de cuota</u>.</span>';
+                    btnSubmit.innerHTML = '<i class="fa-solid fa-check"></i> Registrar Abono a Mora';
+                    obs.placeholder = 'Ej. Abono parcial a saldo en mora...';
+                } else {
+                    cardCuota.style.borderColor = 'var(--accent-blue)';
+                    cardCuota.style.borderWidth = '2px';
+                    cardCuota.style.background = 'var(--accent-blue-bg)';
+                    cardCuota.style.color = 'var(--accent-blue)';
+
+                    cardMora.style.borderColor = 'var(--border-color)';
+                    cardMora.style.borderWidth = '1px';
+                    cardMora.style.background = 'var(--bg-secondary)';
+                    cardMora.style.color = 'var(--text-secondary)';
+
+                    inputValor.value = valorCuotaGlobal;
+                    inputValor.placeholder = '';
+                    helpText.innerHTML = 'Valor sugerido (cuota pactada): $' + Number(valorCuotaGlobal || 0).toLocaleString('es-CO');
+                    btnSubmit.innerHTML = '<i class="fa-solid fa-check"></i> Registrar Pago';
+                    obs.placeholder = 'Ej. Pago correspondiente a cuota del mes...';
+                }
+            }
+
+            function openEditPaymentModal(id, valor, metodo, obs, tipo) {
                 document.getElementById('editPaymentId').value = id;
                 document.getElementById('editValorPagado').value = valor;
                 document.getElementById('editMetodoPago').value = metodo;
                 document.getElementById('editObservaciones').value = obs || '';
                 
+                const tipoSelect = document.getElementById('editTipoPago');
+                if (tipoSelect) {
+                    tipoSelect.value = (tipo === 'ABONO_MORA') ? 'ABONO_MORA' : 'CUOTA';
+                }
+
                 const modal = document.getElementById('editPaymentModal');
                 modal.style.display = 'flex';
             }
@@ -802,6 +900,7 @@
             function closeEditPlanModal() {
                 document.getElementById('editPlanModal').style.display = 'none';
             }
+            /*]]>*/
         </script>
     </div>
 </body>

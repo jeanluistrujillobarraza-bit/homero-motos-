@@ -91,4 +91,39 @@ public class PdfReceiptServiceTest {
         String header = new String(pdfBytes, 0, 5);
         assertEquals("%PDF-", header);
     }
+
+    @Test
+    public void testGenerateReceiptPdfWithAbonoMora() throws Exception {
+        PdfReceiptService service = new PdfReceiptService();
+
+        Buyer buyer = new Buyer("Carlos Perez", "10203040", "3001234567", "Calle 10 # 20-30", null, LocalDate.now(), null);
+        FinancingPlan plan = new FinancingPlan("moto123", buyer, 10000000.0, 2000000.0, 10, 800000.0, "MENSUAL", LocalDate.now().minusMonths(2));
+        plan.setId("plan12345678");
+        plan.setCuotasPagadas(1);
+        plan.setCuotasAtrasadas(1);
+        plan.setValorTotalAdeudado(800000.0);
+
+        Motorcycle moto = new Motorcycle();
+        moto.setId("moto123");
+        moto.setMarca("Yamaha");
+        moto.setModelo("FZ 25");
+        moto.setPlaca("ABC12D");
+
+        Payment payment = new Payment();
+        payment.setId("REC-MORA-1");
+        payment.setFinancingPlanId(plan.getId());
+        payment.setFechaPago(LocalDateTime.now());
+        payment.setValorPagado(50000.0);
+        payment.setNumeroCuota(null);
+        payment.setTipoPago("ABONO_MORA");
+        payment.setMetodoPago("EFECTIVO");
+        payment.setObservaciones("Abono a saldo en mora");
+
+        byte[] pdfBytes = service.generateReceiptPdf(payment, plan, moto);
+
+        assertNotNull(pdfBytes);
+        assertTrue(pdfBytes.length > 0);
+        String header = new String(pdfBytes, 0, 5);
+        assertEquals("%PDF-", header);
+    }
 }

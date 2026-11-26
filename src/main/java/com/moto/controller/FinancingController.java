@@ -136,6 +136,7 @@ public class FinancingController {
                            @RequestParam("cuotasTotales") Integer cuotasTotales,
                            @RequestParam("valorCuota") Double valorCuota,
                            @RequestParam("frecuenciaPago") String frecuenciaPago,
+                           @RequestParam(value = "modalidadTrabajo", defaultValue = "LUNES_A_LUNES") String modalidadTrabajo,
                            @RequestParam("fechaInicio") String fechaInicioStr,
                            Model model) {
         LocalDate fechaCompra = parseLocalDate(fechaCompraStr);
@@ -143,7 +144,7 @@ public class FinancingController {
         try {
             Buyer buyer = new Buyer(nombreCompleto, cedula, telefono, direccion, correo, fechaCompra, buyerObservaciones);
             FinancingPlan plan = financingService.registerSale(motorcycleId, buyer, valorTotal, cuotaInicial, 
-                                                               cuotasTotales, valorCuota, frecuenciaPago, fechaInicio);
+                                                               cuotasTotales, valorCuota, frecuenciaPago, fechaInicio, modalidadTrabajo);
             return "redirect:/financing/detail/" + plan.getId();
         } catch (Exception e) {
             log.error("Error al registrar venta de motocicleta", e);
@@ -255,7 +256,7 @@ public class FinancingController {
         String motoName = moto.getMarca() + " " + moto.getModelo();
         int overdueInstallmentNum = plan.getCuotasPagadas() + 1;
         
-        LocalDate dueDate = com.moto.service.FinancingService.getDueDateOfInstallment(plan.getFechaInicio(), overdueInstallmentNum, plan.getFrecuenciaPago());
+        LocalDate dueDate = com.moto.service.FinancingService.getDueDateOfInstallment(plan.getFechaInicio(), overdueInstallmentNum, plan.getFrecuenciaPago(), plan.getModalidadTrabajo());
         java.time.format.DateTimeFormatter dtf = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
         String dueDateStr = dueDate.format(dtf);
         
@@ -331,6 +332,7 @@ public class FinancingController {
                                     @RequestParam("cuotasTotales") Integer cuotasTotales,
                                     @RequestParam("valorCuota") Double valorCuota,
                                     @RequestParam("frecuenciaPago") String frecuenciaPago,
+                                    @RequestParam(value = "modalidadTrabajo", defaultValue = "LUNES_A_LUNES") String modalidadTrabajo,
                                     @RequestParam("fechaInicio") String fechaInicioStr) {
         String tenantId = getCurrentTenantId();
         FinancingPlan existingPlan = financingPlanRepository.findById(planId).orElse(null);
@@ -342,7 +344,7 @@ public class FinancingController {
         try {
             Buyer buyer = new Buyer(nombreCompleto, cedula, telefono, direccion, correo, fechaCompra, observaciones);
             financingService.updateFinancingPlanAndBuyer(planId, buyer, valorTotal, cuotaInicial, 
-                                                         cuotasTotales, valorCuota, frecuenciaPago, fechaInicio);
+                                                         cuotasTotales, valorCuota, frecuenciaPago, fechaInicio, modalidadTrabajo);
             return "redirect:/financing/detail/" + planId + "?success=Plan+actualizado+correctamente";
         } catch (Exception e) {
             log.error("Error al editar plan de financiación", e);

@@ -21,6 +21,7 @@ public class FinancingPlan {
     private Integer cuotasTotales;
     private Double valorCuota;
     private String frecuenciaPago; // DIARIA, SEMANAL, QUINCENAL, MENSUAL
+    private String modalidadTrabajo = "LUNES_A_LUNES"; // LUNES_A_LUNES, LUNES_A_SABADO
     private LocalDate fechaInicio;
     private LocalDate fechaFinEstimada;
     
@@ -41,6 +42,11 @@ public class FinancingPlan {
 
     public FinancingPlan(String motorcycleId, Buyer buyer, Double valorTotal, Double cuotaInicial, 
                          Integer cuotasTotales, Double valorCuota, String frecuenciaPago, LocalDate fechaInicio) {
+        this(motorcycleId, buyer, valorTotal, cuotaInicial, cuotasTotales, valorCuota, frecuenciaPago, fechaInicio, "LUNES_A_LUNES");
+    }
+
+    public FinancingPlan(String motorcycleId, Buyer buyer, Double valorTotal, Double cuotaInicial, 
+                         Integer cuotasTotales, Double valorCuota, String frecuenciaPago, LocalDate fechaInicio, String modalidadTrabajo) {
         this.motorcycleId = motorcycleId;
         this.buyer = buyer;
         this.valorTotal = valorTotal;
@@ -50,14 +56,15 @@ public class FinancingPlan {
         this.valorCuota = valorCuota;
         this.frecuenciaPago = frecuenciaPago;
         this.fechaInicio = fechaInicio;
+        this.modalidadTrabajo = (modalidadTrabajo != null && !modalidadTrabajo.trim().isEmpty()) ? modalidadTrabajo : "LUNES_A_LUNES";
         this.totalPagado = this.cuotaInicial;
         this.saldoPendiente = this.saldoFinanciado;
         this.cuotasPagadas = 0;
         this.cuotasRestantes = cuotasTotales;
         this.porcentajeCancelado = (this.totalPagado / this.valorTotal) * 100.0;
         
-        // Calculate estimated end date based on frequency
-        this.fechaFinEstimada = calculateEstimatedEndDate(fechaInicio, cuotasTotales, frecuenciaPago);
+        // Calculate estimated end date based on frequency and modality
+        this.fechaFinEstimada = calculateEstimatedEndDate(fechaInicio, cuotasTotales, frecuenciaPago, this.modalidadTrabajo);
         this.fechaFinActualizada = this.fechaFinEstimada;
         
         if (this.saldoPendiente <= 0) {
@@ -68,10 +75,27 @@ public class FinancingPlan {
     }
 
     public static LocalDate calculateEstimatedEndDate(LocalDate start, int totalInstallments, String frequency) {
+        return calculateEstimatedEndDate(start, totalInstallments, frequency, "LUNES_A_LUNES");
+    }
+
+    public static LocalDate calculateEstimatedEndDate(LocalDate start, int totalInstallments, String frequency, String modalidadTrabajo) {
         if (start == null) return LocalDate.now(java.time.ZoneId.of("America/Bogota"));
-        switch (frequency.toUpperCase()) {
-            case "DIARIA":
+        if ("DIARIA".equalsIgnoreCase(frequency)) {
+            if ("LUNES_A_SABADO".equalsIgnoreCase(modalidadTrabajo)) {
+                LocalDate current = start;
+                int added = 0;
+                while (added < totalInstallments) {
+                    current = current.plusDays(1);
+                    if (current.getDayOfWeek() != java.time.DayOfWeek.SUNDAY) {
+                        added++;
+                    }
+                }
+                return current;
+            } else {
                 return start.plusDays(totalInstallments);
+            }
+        }
+        switch (frequency.toUpperCase()) {
             case "SEMANAL":
                 return start.plusWeeks(totalInstallments);
             case "QUINCENAL":
@@ -144,6 +168,13 @@ public class FinancingPlan {
 
     public String getFrecuenciaPago() { return frecuenciaPago; }
     public void setFrecuenciaPago(String frecuenciaPago) { this.frecuenciaPago = frecuenciaPago; }
+
+    public String getModalidadTrabajo() {
+        return (modalidadTrabajo != null && !modalidadTrabajo.trim().isEmpty()) ? modalidadTrabajo : "LUNES_A_LUNES";
+    }
+    public void setModalidadTrabajo(String modalidadTrabajo) {
+        this.modalidadTrabajo = modalidadTrabajo;
+    }
 
     public LocalDate getFechaInicio() { return fechaInicio; }
     public void setFechaInicio(LocalDate fechaInicio) { this.fechaInicio = fechaInicio; }

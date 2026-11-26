@@ -126,7 +126,13 @@ public class PdfReceiptService {
         payPara.setLeading(10f);
         
         payPara.add(new Chunk("CONCEPTO: ", boldFont));
-        payPara.add(new Chunk("Abono Cuota N° " + (payment.getNumeroCuota() == 0 ? "Inicial" : payment.getNumeroCuota()) + "\n", regularFont));
+        if (payment.isAbonoMora() || "ABONO_MORA".equalsIgnoreCase(payment.getTipoPago()) || payment.getNumeroCuota() == null) {
+            payPara.add(new Chunk("Abono a Saldo en Mora\n", regularFont));
+        } else if (payment.getNumeroCuota() == 0) {
+            payPara.add(new Chunk("Cuota Inicial\n", regularFont));
+        } else {
+            payPara.add(new Chunk("Abono Cuota N° " + payment.getNumeroCuota() + "\n", regularFont));
+        }
         payPara.add(new Chunk("MÉTODO PAGO: ", boldFont));
         payPara.add(new Chunk(payment.getMetodoPago().toUpperCase() + "\n", regularFont));
         document.add(payPara);
@@ -160,10 +166,16 @@ public class PdfReceiptService {
         summaryPara.add(new Chunk("ESTADO DE CRÉDITO\n", titleFont));
         
         int cuotasPagadas = (plan.getCuotasPagadas() != null) ? plan.getCuotasPagadas() : 0;
+        int cuotasRestantes = (plan.getCuotasRestantes() != null) 
+                ? plan.getCuotasRestantes() 
+                : ((plan.getCuotasTotales() != null) ? (plan.getCuotasTotales() - cuotasPagadas) : 0);
         double saldoMora = (plan.getValorTotalAdeudado() != null) ? plan.getValorTotalAdeudado() : 0.0;
         if (saldoMora <= 0.0 && plan.getCuotasAtrasadas() != null && plan.getCuotasAtrasadas() > 0 && plan.getValorCuota() != null) {
             saldoMora = plan.getCuotasAtrasadas() * plan.getValorCuota();
         }
+
+        summaryPara.add(new Chunk("CUOTAS RESTANTES: ", boldFont));
+        summaryPara.add(new Chunk(String.valueOf(cuotasRestantes) + "\n", boldFont));
 
         summaryPara.add(new Chunk("CUOTAS PAGADAS: ", boldFont));
         summaryPara.add(new Chunk(String.valueOf(cuotasPagadas) + "\n", regularFont));

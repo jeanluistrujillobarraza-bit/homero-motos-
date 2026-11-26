@@ -23,6 +23,29 @@ public class FinancingServiceTest {
         // Daily: 10 days
         LocalDate endDaily = FinancingPlan.calculateEstimatedEndDate(start, 10, "DIARIA");
         assertEquals(LocalDate.of(2026, 6, 11), endDaily);
+
+        // Daily with Lunes a Sábado (excluding Sundays):
+        // Start: Monday 2026-06-01. 7 installments:
+        // Tue(1), Wed(2), Thu(3), Fri(4), Sat(5), [Sun skipped], Mon(6), Tue(7) -> 2026-06-09
+        LocalDate endDailyExclSunday = FinancingPlan.calculateEstimatedEndDate(start, 7, "DIARIA", "LUNES_A_SABADO");
+        assertEquals(LocalDate.of(2026, 6, 9), endDailyExclSunday);
+    }
+
+    @Test
+    public void testGetDueDateOfInstallmentWithModalidad() {
+        LocalDate start = LocalDate.of(2026, 6, 1); // Monday
+        
+        // Installment 5 -> Sat 2026-06-06
+        LocalDate due5 = FinancingService.getDueDateOfInstallment(start, 5, "DIARIA", "LUNES_A_SABADO");
+        assertEquals(LocalDate.of(2026, 6, 6), due5);
+
+        // Installment 6 -> Mon 2026-06-08 (Sunday 06-07 is skipped!)
+        LocalDate due6 = FinancingService.getDueDateOfInstallment(start, 6, "DIARIA", "LUNES_A_SABADO");
+        assertEquals(LocalDate.of(2026, 6, 8), due6);
+
+        // Under LUNES_A_LUNES: Installment 6 falls on Sunday 2026-06-07
+        LocalDate due6All = FinancingService.getDueDateOfInstallment(start, 6, "DIARIA", "LUNES_A_LUNES");
+        assertEquals(LocalDate.of(2026, 6, 7), due6All);
     }
 
     @Test

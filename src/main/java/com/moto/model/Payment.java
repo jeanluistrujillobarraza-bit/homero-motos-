@@ -17,6 +17,7 @@ public class Payment {
     private Double valorPagado;
     private Integer numeroCuota;
     private String metodoPago; // EFECTIVO, TRANSFERENCIA, TARJETA, OTRO
+    private String tipoPago = "CUOTA"; // CUOTA, ABONO_MORA, CUOTA_INICIAL
     private String observaciones;
     private String registradoPor;
 
@@ -25,6 +26,11 @@ public class Payment {
 
     public Payment(String financingPlanId, LocalDateTime fechaPago, Double valorPagado, Integer numeroCuota, 
                    String metodoPago, String observaciones, String registradoPor) {
+        this(financingPlanId, fechaPago, valorPagado, numeroCuota, metodoPago, observaciones, registradoPor, "CUOTA");
+    }
+
+    public Payment(String financingPlanId, LocalDateTime fechaPago, Double valorPagado, Integer numeroCuota, 
+                   String metodoPago, String observaciones, String registradoPor, String tipoPago) {
         this.financingPlanId = financingPlanId;
         this.fechaPago = fechaPago;
         this.valorPagado = valorPagado;
@@ -32,6 +38,7 @@ public class Payment {
         this.metodoPago = metodoPago;
         this.observaciones = observaciones;
         this.registradoPor = registradoPor;
+        this.tipoPago = (tipoPago != null && !tipoPago.trim().isEmpty()) ? tipoPago : "CUOTA";
     }
 
     // Getters and Setters
@@ -57,6 +64,17 @@ public class Payment {
 
     public String getMetodoPago() { return metodoPago; }
     public void setMetodoPago(String metodoPago) { this.metodoPago = metodoPago; }
+
+    public String getTipoPago() { 
+        return (tipoPago != null && !tipoPago.trim().isEmpty()) ? tipoPago : "CUOTA"; 
+    }
+    public void setTipoPago(String tipoPago) { 
+        this.tipoPago = tipoPago; 
+    }
+
+    public boolean isAbonoMora() {
+        return "ABONO_MORA".equalsIgnoreCase(this.tipoPago);
+    }
 
     public String getObservaciones() { return observaciones; }
     public void setObservaciones(String observaciones) { this.observaciones = observaciones; }

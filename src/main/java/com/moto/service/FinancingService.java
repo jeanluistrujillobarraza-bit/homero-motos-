@@ -38,6 +38,12 @@ public class FinancingService {
     public FinancingPlan registerSale(String motorcycleId, Buyer buyer, Double valorTotal, 
                                       Double cuotaInicial, Integer cuotasTotales, Double valorCuota, 
                                       String frecuenciaPago, LocalDate fechaInicio) {
+        return registerSale(motorcycleId, buyer, valorTotal, cuotaInicial, cuotasTotales, valorCuota, frecuenciaPago, fechaInicio, "LUNES_A_LUNES");
+    }
+
+    public FinancingPlan registerSale(String motorcycleId, Buyer buyer, Double valorTotal, 
+                                      Double cuotaInicial, Integer cuotasTotales, Double valorCuota, 
+                                      String frecuenciaPago, LocalDate fechaInicio, String modalidadTrabajo) {
         
         Motorcycle moto = motorcycleRepository.findById(motorcycleId)
                 .orElseThrow(() -> new IllegalArgumentException("Motocicleta no encontrada"));
@@ -48,7 +54,7 @@ public class FinancingService {
 
         // Create financing plan
         FinancingPlan plan = new FinancingPlan(motorcycleId, buyer, valorTotal, cuotaInicial, 
-                                               cuotasTotales, valorCuota, frecuenciaPago, fechaInicio);
+                                               cuotasTotales, valorCuota, frecuenciaPago, fechaInicio, modalidadTrabajo);
         plan.setTenantId(getCurrentTenantId());
         
         // Save financing plan
@@ -69,7 +75,7 @@ public class FinancingService {
         // Check if down payment was registered and add it as initial payment record if > 0
         if (cuotaInicial != null && cuotaInicial > 0) {
             Payment initialPayment = new Payment(plan.getId(), LocalDateTime.now(java.time.ZoneId.of("America/Bogota")), cuotaInicial, 0, 
-                                                 "EFECTIVO", "Cuota Inicial de la compra", "SYSTEM");
+                                                 "EFECTIVO", "Cuota Inicial de la compra", "SYSTEM", "CUOTA_INICIAL");
             initialPayment.setTenantId(getCurrentTenantId());
             paymentRepository.save(initialPayment);
         }
@@ -78,6 +84,10 @@ public class FinancingService {
     }
 
     public Payment registerPayment(String planId, Double valorPagado, String metodoPago, String observaciones) {
+        return registerPayment(planId, valorPagado, metodoPago, observaciones, "CUOTA");
+    }
+
+    public Payment registerPayment(String planId, Double valorPagado, String metodoPago, String observaciones, String tipoPago) {
         FinancingPlan plan = financingPlanRepository.findById(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan de financiación no encontrado"));
 
@@ -85,15 +95,22 @@ public class FinancingService {
             throw new IllegalStateException("Este crédito ya ha sido cancelado en su totalidad.");
         }
 
-        int nextInstallmentNumber = plan.getCuotasPagadas() + 1;
-        
         Payment payment = new Payment();
         payment.setFinancingPlanId(plan.getId());
         payment.setFechaPago(LocalDateTime.now(java.time.ZoneId.of("America/Bogota")));
         payment.setValorPagado(valorPagado);
-        payment.setNumeroCuota(nextInstallmentNumber);
         payment.setMetodoPago(metodoPago);
         payment.setObservaciones(observaciones);
+        
+        boolean isAbonoMora = "ABONO_MORA".equalsIgnoreCase(tipoPago);
+        if (isAbonoMora) {
+            payment.setTipoPago("ABONO_MORA");
+            payment.setNumeroCuota(null);
+        } else {
+            payment.setTipoPago("CUOTA");
+            int nextInstallmentNumber = plan.getCuotasPagadas() + 1;
+            payment.setNumeroCuota(nextInstallmentNumber);
+        }
         
         String username = "SYSTEM";
         Object principal = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
@@ -122,7 +139,11 @@ public class FinancingService {
             
             auditService.log("CREDITO_FINALIZADO", "Crédito finalizado para plan ID: " + plan.getId() + ". Deuda saldada.");
         } else {
-            auditService.log("REGISTRO_PAGO", "Pago registrado de $" + valorPagado + " para plan ID: " + plan.getId());
+            if (isAbonoMora) {
+                auditService.log("REGISTRO_ABONO_MORA", "Abono a saldo en mora registrado de $" + valorPagado + " para plan ID: " + plan.getId());
+            } else {
+                auditService.log("REGISTRO_PAGO", "Pago registrado de $" + valorPagado + " para plan ID: " + plan.getId());
+            }
         }
 
         // Refresh and update state (Al día, atrasado, etc.)
@@ -133,11 +154,28 @@ public class FinancingService {
     }
 
     public static LocalDate getDueDateOfInstallment(LocalDate startDate, int installmentNum, String frequency) {
+        return getDueDateOfInstallment(startDate, installmentNum, frequency, "LUNES_A_LUNES");
+    }
+
+    public static LocalDate getDueDateOfInstallment(LocalDate startDate, int installmentNum, String frequency, String modalidadTrabajo) {
         if (startDate == null) return LocalDate.now(java.time.ZoneId.of("America/Bogota"));
         long offset = installmentNum;
-        switch (frequency.toUpperCase()) {
-            case "DIARIA":
+        if ("DIARIA".equalsIgnoreCase(frequency)) {
+            if ("LUNES_A_SABADO".equalsIgnoreCase(modalidadTrabajo)) {
+                LocalDate current = startDate;
+                int added = 0;
+                while (added < installmentNum) {
+                    current = current.plusDays(1);
+                    if (current.getDayOfWeek() != java.time.DayOfWeek.SUNDAY) {
+                        added++;
+                    }
+                }
+                return current;
+            } else {
                 return startDate.plusDays(offset);
+            }
+        }
+        switch (frequency.toUpperCase()) {
             case "SEMANAL":
                 return startDate.plusWeeks(offset);
             case "QUINCENAL":
@@ -159,7 +197,7 @@ public class FinancingService {
         LocalDate today = LocalDate.now(java.time.ZoneId.of("America/Bogota"));
         int expectedInstallments = 0;
         for (int i = 1; i <= plan.getCuotasTotales(); i++) {
-            LocalDate dueDate = getDueDateOfInstallment(plan.getFechaInicio(), i, plan.getFrecuenciaPago());
+            LocalDate dueDate = getDueDateOfInstallment(plan.getFechaInicio(), i, plan.getFrecuenciaPago(), plan.getModalidadTrabajo());
             if (!today.isBefore(dueDate)) {
                 expectedInstallments++;
             } else {
@@ -202,8 +240,20 @@ public class FinancingService {
             plan.setCuotasAtrasadas(cuotasAtrasadas);
 
             int firstOverdueInstallmentNum = paidInstallments + 1;
-            LocalDate firstOverdueDate = getDueDateOfInstallment(plan.getFechaInicio(), firstOverdueInstallmentNum, plan.getFrecuenciaPago());
-            long daysLate = ChronoUnit.DAYS.between(firstOverdueDate, today);
+            LocalDate firstOverdueDate = getDueDateOfInstallment(plan.getFechaInicio(), firstOverdueInstallmentNum, plan.getFrecuenciaPago(), plan.getModalidadTrabajo());
+            
+            long daysLate = 0;
+            if ("LUNES_A_SABADO".equalsIgnoreCase(plan.getModalidadTrabajo()) && "DIARIA".equalsIgnoreCase(plan.getFrecuenciaPago())) {
+                LocalDate d = firstOverdueDate;
+                while (d.isBefore(today)) {
+                    d = d.plusDays(1);
+                    if (d.getDayOfWeek() != java.time.DayOfWeek.SUNDAY) {
+                        daysLate++;
+                    }
+                }
+            } else {
+                daysLate = ChronoUnit.DAYS.between(firstOverdueDate, today);
+            }
             plan.setDiasRetraso(daysLate > 0 ? daysLate : 0L);
 
             double totalExpectedAmount = plan.getCuotaInicial() + (expectedInstallments * plan.getValorCuota());
@@ -231,6 +281,10 @@ public class FinancingService {
     }
 
     public void editPayment(String paymentId, Double nuevoValor, String nuevoMetodo, String nuevasObservaciones) {
+        editPayment(paymentId, nuevoValor, nuevoMetodo, nuevasObservaciones, null);
+    }
+
+    public void editPayment(String paymentId, Double nuevoValor, String nuevoMetodo, String nuevasObservaciones, String nuevoTipo) {
         Payment payment = paymentRepository.findById(paymentId)
                 .orElseThrow(() -> new IllegalArgumentException("Pago no encontrado"));
         FinancingPlan plan = financingPlanRepository.findById(payment.getFinancingPlanId())
@@ -240,6 +294,14 @@ public class FinancingService {
         payment.setValorPagado(nuevoValor);
         payment.setMetodoPago(nuevoMetodo);
         payment.setObservaciones(nuevasObservaciones);
+        if (nuevoTipo != null && !nuevoTipo.trim().isEmpty()) {
+            payment.setTipoPago(nuevoTipo);
+            if ("ABONO_MORA".equalsIgnoreCase(nuevoTipo)) {
+                payment.setNumeroCuota(null);
+            } else if (payment.getNumeroCuota() == null && !"CUOTA_INICIAL".equalsIgnoreCase(nuevoTipo)) {
+                payment.setNumeroCuota(plan.getCuotasPagadas() + 1);
+            }
+        }
         paymentRepository.save(payment);
 
         // Recalcular saldo total pagado del plan sumando todos sus pagos
@@ -322,6 +384,14 @@ public class FinancingService {
                                             Double valorTotal, Double cuotaInicial, 
                                             Integer cuotasTotales, Double valorCuota, 
                                             String frecuenciaPago, LocalDate fechaInicio) {
+        updateFinancingPlanAndBuyer(planId, newBuyer, valorTotal, cuotaInicial, cuotasTotales, valorCuota, frecuenciaPago, fechaInicio, null);
+    }
+
+    public void updateFinancingPlanAndBuyer(String planId, Buyer newBuyer, 
+                                            Double valorTotal, Double cuotaInicial, 
+                                            Integer cuotasTotales, Double valorCuota, 
+                                            String frecuenciaPago, LocalDate fechaInicio,
+                                            String modalidadTrabajo) {
         FinancingPlan plan = financingPlanRepository.findById(planId)
                 .orElseThrow(() -> new IllegalArgumentException("Plan de financiación no encontrado"));
 
@@ -346,8 +416,11 @@ public class FinancingService {
         plan.setCuotasTotales(cuotasTotales);
         plan.setValorCuota(valorCuota);
         plan.setFrecuenciaPago(frecuenciaPago);
+        if (modalidadTrabajo != null && !modalidadTrabajo.trim().isEmpty()) {
+            plan.setModalidadTrabajo(modalidadTrabajo);
+        }
         plan.setFechaInicio(fechaInicio);
-        plan.setFechaFinEstimada(FinancingPlan.calculateEstimatedEndDate(fechaInicio, cuotasTotales, frecuenciaPago));
+        plan.setFechaFinEstimada(FinancingPlan.calculateEstimatedEndDate(fechaInicio, cuotasTotales, frecuenciaPago, plan.getModalidadTrabajo()));
         plan.setFechaFinActualizada(plan.getFechaFinEstimada());
 
         // 3. Update the Cuota Inicial payment record (numeroCuota == 0)
